@@ -6,7 +6,7 @@ const Navbar = () => (
     <nav className="container navbar-inner">
       <Link to="/" className="brand">
         <Trophy size={22} aria-hidden="true" />
-        <span>Village Premier League</span>
+        <span>GPL Cricket League</span>
       </Link>
       <div className="nav-links">
         <NavLink to="/register">Register</NavLink>

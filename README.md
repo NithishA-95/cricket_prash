@@ -1,4 +1,4 @@
-# Village Premier League
+# GPL Cricket League
 
 Player registration site. React and Vite frontend, Express and MongoDB API, deployed on Vercel.
 

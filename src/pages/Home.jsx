@@ -3,6 +3,15 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { getPlayerCount } from '../utils/storage';
 
+const DETAILS = [
+  ['Player fee', '₹400, jersey included'],
+  ['Team fee', '₹4,500'],
+  ['Format', '6 teams in two pools, 2 matches per team'],
+  ['Man of the match', '₹500 and a trophy, every match'],
+  ['Best batter', '₹1,000'],
+  ['Best bowler', '₹1,000']
+];
+
 const Home = () => {
   const [count, setCount] = useState(null);
 
@@ -12,16 +21,32 @@ const Home = () => {
   }, []);
 
   return (
-    <section className="hero">
-      <h1>Village Premier League</h1>
-      <p>Play for your village. Add your details, pick your jersey number and join the player list.</p>
-      <Link to="/register" className="btn btn-primary btn-large">
-        Register as a player <ArrowRight size={20} aria-hidden="true" />
-      </Link>
-      {count > 0 && (
-        <p className="hero-count"><strong>{count}</strong> {count === 1 ? 'player' : 'players'} registered so far</p>
-      )}
-    </section>
+    <div className="home">
+      <section className="hero">
+        <h1>GPL Cricket League</h1>
+        <p className="hero-date">13, 14 &amp; 15 January 2027</p>
+        <p>Celebrate Sankranti with three days of cricket. Open to Gowrapuram cricketers only.</p>
+        <Link to="/register" className="btn btn-primary btn-large">
+          Register as a player <ArrowRight size={20} aria-hidden="true" />
+        </Link>
+        {count > 0 && (
+          <p className="hero-count"><strong>{count}</strong> {count === 1 ? 'player' : 'players'} registered so far</p>
+        )}
+      </section>
+
+      <a href="/poster.jpg" target="_blank" rel="noreferrer" className="poster">
+        <img src="/poster.jpg" width="1024" height="1536" alt="GPL Cricket League poster, 13 to 15 January 2027. Opens full size." />
+      </a>
+
+      <section className="details">
+        <h2>Tournament details</h2>
+        <dl>
+          {DETAILS.map(([label, value]) => (
+            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+          ))}
+        </dl>
+      </section>
+    </div>
   );
 };
 
