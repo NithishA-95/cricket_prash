@@ -46,8 +46,8 @@ const Register = () => {
     setBusy(true);
     setError('');
     try {
-      const player = await addPlayer(form);
-      setRegisteredName(player.fullName);
+      await addPlayer(form);
+      setRegisteredName(form.fullName.trim());
       setForm(EMPTY_FORM);
     } catch (err) {
       setError(err.message);

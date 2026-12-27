@@ -10,7 +10,6 @@ const Navbar = () => (
       </Link>
       <div className="nav-links">
         <NavLink to="/register">Register</NavLink>
-        <NavLink to="/admin">Admin</NavLink>
       </div>
     </nav>
   </header>

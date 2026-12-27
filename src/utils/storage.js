@@ -1,29 +1,21 @@
-const request = async (path, { method = 'GET', body } = {}) => {
-  let response;
+// The organisers' Google Sheet script (google-sheet/Code.gs). This address can add
+// registrations and report how many there are, but never returns player details.
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxLNVG1GycpegIPpVWnZgaLWrzqH9Og8eSJ9qtoNujkeWAisMqgc5xodRTHaycup8Utdw/exec';
+
+const request = async (options) => {
+  let data;
   try {
-    response = await fetch(`/api${path}`, {
-      method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined
-    });
+    const response = await fetch(SHEET_URL, options);
+    data = await response.json();
   } catch {
-    throw new Error('Could not reach the server. Check your connection and try again.');
+    throw new Error('Could not confirm the registration. Check your connection and try again.');
   }
-  const data = await response.json().catch(() => null);
-  if (!response.ok || data === null) {
-    const error = new Error(data?.message || 'Something went wrong. Please try again.');
-    error.status = response.status;
-    throw error;
-  }
+  if (!data.ok) throw new Error(data.message || 'Something went wrong. Please try again.');
   return data;
 };
 
-export const login = (credentials) => request('/login', { method: 'POST', body: credentials });
-export const logout = () => request('/logout', { method: 'POST' });
+export const getPlayerCount = async () => (await request()).count;
 
-export const getPlayerCount = async () => (await request('/players/count')).count;
-export const getPlayers = () => request('/players');
-export const addPlayer = (player) => request('/players', { method: 'POST', body: player });
-export const updatePlayer = (id, player) => request(`/players/${id}`, { method: 'PUT', body: player });
-export const deletePlayer = (id) => request(`/players/${id}`, { method: 'DELETE' });
-export const photoUrl = (id) => `/api/players/${id}/photo`;
+// Sent as plain text (the default for a string body) because Apps Script can't answer
+// the extra permission request browsers make before sending JSON to another site.
+export const addPlayer = (player) => request({ method: 'POST', body: JSON.stringify(player) });

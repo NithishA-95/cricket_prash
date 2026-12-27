@@ -1,24 +1,18 @@
 # GPL Cricket League
 
-Player registration site. React and Vite frontend, Express and MongoDB API, deployed on Vercel.
+Player registration site, built with React and Vite and deployed on Vercel. Pushing to `main` deploys it.
 
-## Environment variables
-
-Set these in the Vercel project settings, or in `server/.env` for local work (copy `server/.env.example`).
-
-| Name | Required | Purpose |
-| --- | --- | --- |
-| `MONGODB_URI` | Yes | MongoDB connection string |
-| `ADMIN_PASSWORD` | Yes | Admin password, at least 10 characters. Admin sign in is off until it is set. |
-| `ADMIN_USERNAME` | No | Defaults to `admin` |
-
-Redeploy after changing a variable in Vercel. Never commit real values.
+Registrations go to the organisers' Google Sheet through the Apps Script in `google-sheet/Code.gs`. Photos are saved in the Google Drive folder "GPL Player Photos".
 
 ## Run locally
 
 ```sh
 npm install
-npm install --prefix server
-cd server && node index.js   # API on port 5000
-npm run dev                  # in a second terminal, from the project root
+npm run dev
 ```
+
+The local site sends registrations to the real sheet.
+
+## Change the sheet script
+
+Paste the updated `google-sheet/Code.gs` into the sheet's Extensions > Apps Script editor. Then choose Deploy > Manage deployments > Edit > New version, which keeps the same address. If you make a new deployment instead, update `SHEET_URL` in `src/utils/storage.js`.
