@@ -1,83 +1,46 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock } from 'lucide-react';
+import { login } from '../utils/storage';
 
 const Login = () => {
   const navigate = useNavigate();
   const [credentials, setCredentials] = useState({ username: '', password: '' });
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const handleInputChange = (e) => {
+  const handleChange = (e) => {
     const { name, value } = e.target;
-    setCredentials(prev => ({ ...prev, [name]: value }));
+    setCredentials((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    // Hardcoded credentials for the village tournament demo
-    if (credentials.username === 'admin' && credentials.password === 'admin123') {
-      localStorage.setItem('isAdminLoggedIn', 'true');
-      navigate('/admin');
-    } else {
-      setError('Invalid username or password');
+    setBusy(true);
+    setError('');
+    try {
+      await login(credentials);
+      navigate('/admin', { replace: true });
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
     }
   };
 
   return (
-    <div className="container mt-8" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
-      <div className="glass-panel" style={{ width: '100%', maxWidth: '400px', padding: '2rem' }}>
-        
-        <div className="text-center mb-8">
-          <div style={{ 
-            display: 'inline-flex', 
-            background: 'rgba(244, 63, 94, 0.1)', 
-            padding: '1rem', 
-            borderRadius: '50%',
-            marginBottom: '1rem'
-          }}>
-            <Lock size={32} color="var(--accent)" />
-          </div>
-          <h2 className="gradient-text" style={{ fontSize: '1.75rem' }}>Admin Login</h2>
-        </div>
-
-        {error && (
-          <div style={{ background: 'rgba(244, 63, 94, 0.1)', color: 'var(--accent)', padding: '0.75rem', borderRadius: '8px', marginBottom: '1.5rem', textAlign: 'center', fontSize: '0.875rem' }}>
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleLogin}>
-          <div className="input-group">
-            <label className="input-label">Username</label>
-            <input 
-              required
-              type="text" 
-              name="username"
-              value={credentials.username}
-              onChange={handleInputChange}
-              className="input-field" 
-              placeholder="Enter username" 
-            />
-          </div>
-
-          <div className="input-group">
-            <label className="input-label">Password</label>
-            <input 
-              required
-              type="password" 
-              name="password"
-              value={credentials.password}
-              onChange={handleInputChange}
-              className="input-field" 
-              placeholder="Enter password" 
-            />
-          </div>
-
-          <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: '1rem' }}>
-            Secure Login
-          </button>
-        </form>
-      </div>
+    <div className="narrow">
+      <h1>Admin sign in</h1>
+      <form onSubmit={handleLogin} className="card stack">
+        {error && <p className="alert" role="alert">{error}</p>}
+        <label className="field">
+          <span>Username</span>
+          <input name="username" type="text" required autoComplete="username" value={credentials.username} onChange={handleChange} />
+        </label>
+        <label className="field">
+          <span>Password</span>
+          <input name="password" type="password" required autoComplete="current-password" value={credentials.password} onChange={handleChange} />
+        </label>
+        <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      </form>
     </div>
   );
 };

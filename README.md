@@ -1,16 +1,24 @@
-# React + Vite
+# Village Premier League
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Player registration site. React and Vite frontend, Express and MongoDB API, deployed on Vercel.
 
-Currently, two official plugins are available:
+## Environment variables
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Set these in the Vercel project settings, or in `server/.env` for local work (copy `server/.env.example`).
 
-## React Compiler
+| Name | Required | Purpose |
+| --- | --- | --- |
+| `MONGODB_URI` | Yes | MongoDB connection string |
+| `ADMIN_PASSWORD` | Yes | Admin password, at least 10 characters. Admin sign in is off until it is set. |
+| `ADMIN_USERNAME` | No | Defaults to `admin` |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Redeploy after changing a variable in Vercel. Never commit real values.
 
-## Expanding the Oxlint configuration
+## Run locally
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+```sh
+npm install
+npm install --prefix server
+cd server && node index.js   # API on port 5000
+npm run dev                  # in a second terminal, from the project root
+```

@@ -24,3 +24,7 @@ server/.env
 *.njsproj
 *.sln
 *.sw?
+
+# Exported player data
+/players.json
+/players.csv

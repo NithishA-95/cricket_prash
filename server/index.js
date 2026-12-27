@@ -1,110 +1,124 @@
 require('dotenv').config();
+const path = require('path');
 const express = require('express');
 const mongoose = require('mongoose');
-const cors = require('cors');
 const Player = require('./models/Player');
+const { login, logout, requireAdmin } = require('./auth');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Middleware
-app.use(cors());
-app.use(express.json({ limit: '10mb' })); // Increase limit for Base64 image uploads
+const EDITABLE_FIELDS = ['fullName', 'mobileNumber', 'playingRole', 'battingStyle', 'bowlingStyle', 'jerseyNumber', 'jerseySize'];
 
-// Database Connection
-if (process.env.MONGODB_URI) {
-  mongoose.connect(process.env.MONGODB_URI)
-    .then(() => console.log('Connected to MongoDB Atlas'))
-    .catch((err) => console.error('MongoDB connection error:', err));
-} else {
-  console.error('CRITICAL: MONGODB_URI is not set in environment variables!');
-}
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '2mb' }));
 
-// Routes
+const pick = (body, fields) =>
+  Object.fromEntries(fields.filter((f) => body?.[f] !== undefined).map((f) => [f, body[f]]));
 
-// Get all players
-app.get('/api/players', async (req, res) => {
-  if (!process.env.MONGODB_URI) return res.status(500).json({ message: "MONGODB_URI environment variable is missing on Vercel!" });
+const serialize = (player) => {
+  const { _id, __v, photoBase64, ...rest } = player.toObject();
+  return { ...rest, id: _id.toString(), hasPhoto: Boolean(photoBase64) };
+};
+
+// Connect on demand and retry on the next request if a connection attempt fails.
+const requireDatabase = async (req, res, next) => {
   try {
-    const players = await Player.find().sort({ registeredAt: -1 });
-    // Transform _id to id for frontend compatibility
-    const formattedPlayers = players.map(p => {
-      const obj = p.toObject();
-      obj.id = obj._id.toString();
-      delete obj._id;
-      delete obj.__v;
-      return obj;
-    });
-    res.json(formattedPlayers);
+    if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is not set');
+    if (mongoose.connection.readyState !== 1) {
+      await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
+    }
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error('MongoDB connection error:', error.message);
+    return res.status(503).json({ message: 'The database is unavailable right now. Please try again later.' });
   }
+  next();
+};
+
+app.post('/api/login', login);
+app.post('/api/logout', logout);
+
+// Public: number of registered players
+app.get('/api/players/count', requireDatabase, async (req, res) => {
+  res.json({ count: await Player.countDocuments() });
 });
 
-// Create a new player
-app.post('/api/players', async (req, res) => {
-  if (!process.env.MONGODB_URI) return res.status(500).json({ message: "MONGODB_URI environment variable is missing on Vercel!" });
-  try {
-    const newPlayer = new Player(req.body);
-    const savedPlayer = await newPlayer.save();
-    
-    const obj = savedPlayer.toObject();
-    obj.id = obj._id.toString();
-    
-    res.status(201).json(obj);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
+// Public: register a player
+app.post('/api/players', requireDatabase, async (req, res) => {
+  const player = await Player.create(pick(req.body, [...EDITABLE_FIELDS, 'photoBase64']));
+  res.status(201).json(serialize(player));
 });
 
-// Update a player
-app.put('/api/players/:id', async (req, res) => {
-  try {
-    const updatedPlayer = await Player.findByIdAndUpdate(
-      req.params.id, 
-      req.body, 
-      { new: true }
-    );
-    
-    if (!updatedPlayer) return res.status(404).json({ message: 'Player not found' });
-    
-    const obj = updatedPlayer.toObject();
-    obj.id = obj._id.toString();
-    
-    res.json(obj);
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
+// Admin: list players. Photos are served separately to keep this response small.
+app.get('/api/players', requireAdmin, requireDatabase, async (req, res) => {
+  const fields = Object.fromEntries([...EDITABLE_FIELDS, 'registeredAt'].map((f) => [f, 1]));
+  const players = await Player.aggregate([
+    {
+      $project: {
+        ...fields,
+        _id: 0,
+        id: { $toString: '$_id' },
+        hasPhoto: { $gt: [{ $strLenBytes: { $ifNull: ['$photoBase64', ''] } }, 0] }
+      }
+    },
+    { $sort: { registeredAt: -1 } }
+  ]);
+  res.json(players);
 });
 
-// Delete a player
-app.delete('/api/players/:id', async (req, res) => {
-  try {
-    const deletedPlayer = await Player.findByIdAndDelete(req.params.id);
-    if (!deletedPlayer) return res.status(404).json({ message: 'Player not found' });
-    res.json({ message: 'Player deleted successfully' });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
+// Admin: one player's photo
+app.get('/api/players/:id/photo', requireAdmin, requireDatabase, async (req, res) => {
+  const player = await Player.findById(req.params.id).select('photoBase64');
+  const match = /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/.exec(player?.photoBase64 || '');
+  if (!match) return res.status(404).json({ message: 'Photo not found' });
+  res.set({ 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+  res.type(match[1]).send(Buffer.from(match[2], 'base64'));
 });
 
-const path = require('path');
+// Admin: update a player
+app.put('/api/players/:id', requireAdmin, requireDatabase, async (req, res) => {
+  const player = await Player.findByIdAndUpdate(
+    req.params.id,
+    { $set: pick(req.body, EDITABLE_FIELDS) },
+    { returnDocument: 'after', runValidators: true }
+  );
+  if (!player) return res.status(404).json({ message: 'Player not found' });
+  res.json(serialize(player));
+});
 
-// When hosting on Vercel, it handles static files and runs this file as a serverless function.
-// So we only serve static files and listen on a port if we are NOT on Vercel.
+// Admin: delete a player
+app.delete('/api/players/:id', requireAdmin, requireDatabase, async (req, res) => {
+  const player = await Player.findByIdAndDelete(req.params.id);
+  if (!player) return res.status(404).json({ message: 'Player not found' });
+  res.json({ message: 'Player deleted' });
+});
+
+app.use('/api', (req, res) => res.status(404).json({ message: 'Not found' }));
+
+// Vercel serves the frontend itself and runs this file as a serverless function.
 if (!process.env.VERCEL) {
-  // Serve static frontend in production
-  app.use(express.static(path.join(__dirname, '../dist')));
-
-  // Catch-all route to serve the React index.html
-  app.get(/^(.*)$/, (req, res) => {
-    res.sendFile(path.join(__dirname, '../dist/index.html'));
-  });
-
-  app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-  });
+  const dist = path.join(__dirname, '../dist');
+  app.use(express.static(dist));
+  app.get(/^(.*)$/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
-// Export the app for Vercel
+// Express recognises error handlers by their four arguments.
+app.use((error, req, res, _next) => {
+  if (error.name === 'ValidationError') {
+    const message = Object.values(error.errors)
+      .map((e) => (e.name === 'CastError' ? `Invalid value for ${e.path}` : e.message))
+      .join('. ');
+    return res.status(400).json({ message });
+  }
+  if (error.name === 'CastError') return res.status(400).json({ message: `Invalid value for ${error.path}` });
+  if (error.type === 'entity.too.large') return res.status(413).json({ message: 'Photo is too large' });
+  if (error.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid request' });
+  console.error(error);
+  res.status(500).json({ message: 'Something went wrong. Please try again.' });
+});
+
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+}
+
 module.exports = app;

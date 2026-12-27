@@ -1,67 +1,29 @@
-const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api/players' : 'http://localhost:5000/api/players');
-
-export const getPlayers = async () => {
+const request = async (path, { method = 'GET', body } = {}) => {
+  let response;
   try {
-    const response = await fetch(API_URL);
-    if (!response.ok) throw new Error('Failed to fetch players');
-    return await response.json();
-  } catch (error) {
-    console.error('Error fetching players:', error);
-    return [];
-  }
-};
-
-export const addPlayer = async (player) => {
-  try {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(player)
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined
     });
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || 'Failed to add player');
-    }
-    return await response.json();
-  } catch (error) {
-    console.error('Error adding player:', error);
+  } catch {
+    throw new Error('Could not reach the server. Check your connection and try again.');
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data === null) {
+    const error = new Error(data?.message || 'Something went wrong. Please try again.');
+    error.status = response.status;
     throw error;
   }
+  return data;
 };
 
-export const getPlayerCount = async () => {
-  try {
-    const players = await getPlayers();
-    return players.length;
-  } catch (error) {
-    return 0;
-  }
-};
+export const login = (credentials) => request('/login', { method: 'POST', body: credentials });
+export const logout = () => request('/logout', { method: 'POST' });
 
-export const updatePlayer = async (id, updatedData) => {
-  try {
-    const response = await fetch(`${API_URL}/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(updatedData)
-    });
-    if (!response.ok) throw new Error('Failed to update player');
-    return await response.json();
-  } catch (error) {
-    console.error('Error updating player:', error);
-    return null;
-  }
-};
-
-export const deletePlayer = async (id) => {
-  try {
-    const response = await fetch(`${API_URL}/${id}`, {
-      method: 'DELETE'
-    });
-    if (!response.ok) throw new Error('Failed to delete player');
-    return true;
-  } catch (error) {
-    console.error('Error deleting player:', error);
-    return false;
-  }
-};
+export const getPlayerCount = async () => (await request('/players/count')).count;
+export const getPlayers = () => request('/players');
+export const addPlayer = (player) => request('/players', { method: 'POST', body: player });
+export const updatePlayer = (id, player) => request(`/players/${id}`, { method: 'PUT', body: player });
+export const deletePlayer = (id) => request(`/players/${id}`, { method: 'DELETE' });
+export const photoUrl = (id) => `/api/players/${id}/photo`;

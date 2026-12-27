@@ -7,7 +7,8 @@ require('dotenv').config();
 
 const exportData = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI || "mongodb+srv://admin1:admin123@cluster0.admue97.mongodb.net/cricket");
+    if (!process.env.MONGODB_URI) throw new Error('Set MONGODB_URI in server/.env first');
+    await mongoose.connect(process.env.MONGODB_URI);
     console.log('Connected to MongoDB');
     
     const players = await Player.find().lean();
@@ -25,11 +26,12 @@ const exportData = async () => {
       
       for (const player of players) {
         const values = headers.map(header => {
-          let val = player[header] || '';
+          let val = player[header] ?? '';
           if (val instanceof Date) {
             val = val.toISOString();
           }
           if (typeof val === 'string') {
+             if (/^[=+\-@\t\r]/.test(val)) val = `'${val}`; // stop spreadsheets running it as a formula
              val = val.replace(/"/g, '""');
              return `"${val}"`;
           }
