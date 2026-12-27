@@ -27,6 +27,9 @@ const post = (body, offlineMessage) => request({ method: 'POST', body: JSON.stri
 export const addPlayer = (player) =>
   post(player, 'Could not confirm the registration. Check your connection and try again.');
 
+export const addTeam = (team) =>
+  post({ action: 'team', ...team }, 'Could not confirm the registration. Check your connection and try again.');
+
 // Admin. The session ends when the tab closes, or after 6 hours.
 const TOKEN_KEY = 'gplAdminToken';
 const token = () => sessionStorage.getItem(TOKEN_KEY);
@@ -37,5 +40,8 @@ export const signIn = async (password) => {
   const data = await post({ action: 'login', password });
   sessionStorage.setItem(TOKEN_KEY, data.token);
 };
-export const getPlayers = async () => (await post({ action: 'players', token: token() })).players;
+export const getRegistrations = async () => {
+  const { players, teams = [] } = await post({ action: 'players', token: token() });
+  return { players, teams };
+};
 export const getPhotos = async (ids) => (await post({ action: 'photos', token: token(), ids })).photos;

@@ -60,14 +60,16 @@ main.container { padding-block: 2.5rem 4rem; }
 .hero .hero-date { margin: 1.25rem 0 0; font-size: 1.375rem; font-weight: 700; color: #ffd84d; }
 .hero .btn { background: #fff; border-color: #fff; color: var(--green-dark); }
 .hero .btn:hover { background: #e6f1ea; }
+.hero .btn-outline { background: transparent; color: #fff; }
+.hero .btn-outline:hover { background: var(--green-dark); }
 .hero .hero-count { margin: 1.5rem 0 0; font-size: 1rem; }
 .hero-count strong { color: #fff; }
 .poster { grid-column: 2; grid-row: 1 / span 2; }
 .poster img { width: 100%; height: auto; border-radius: 14px; }
 .details h2 { margin-bottom: 0.5rem; }
-.details dl > div { display: flex; justify-content: space-between; gap: 1.5rem; padding: 0.625rem 0; border-bottom: 1px solid var(--line); }
-.details dt { color: var(--muted); }
-.details dd { font-weight: 600; text-align: right; }
+.details dl > div, .detail-list > div { display: flex; justify-content: space-between; gap: 1.5rem; padding: 0.625rem 0; border-bottom: 1px solid var(--line); }
+.details dt, .detail-list dt { color: var(--muted); }
+.details dd, .detail-list dd { font-weight: 600; text-align: right; }
 
 /* Buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 44px; padding: 0.5rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font-weight: 600; text-decoration: none; cursor: pointer; transition: background-color 0.15s; }
@@ -88,20 +90,28 @@ main.container { padding-block: 2.5rem 4rem; }
 .photo-picker img, .photo-picker .photo-empty { flex: none; width: 96px; height: 96px; border-radius: var(--radius); }
 .photo-empty { display: grid; place-items: center; background: #e6ece8; color: var(--muted); }
 
+textarea { width: 100%; padding: 0.625rem 0.75rem; border: 1px solid #8b9990; border-radius: var(--radius); font: inherit; color: inherit; background: var(--surface); resize: vertical; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; margin-bottom: 1.25rem; }
+.tabs .active { background: var(--green); border-color: var(--green); color: #fff; }
+
 /* Players */
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
 .player-list { list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.player { display: grid; grid-template-columns: 72px 1.4fr 1.6fr 0.6fr; align-items: center; gap: 1rem; padding: 0.875rem 1rem; }
+.player { display: grid; grid-template-columns: 72px 1.4fr 1.6fr 0.6fr auto; align-items: center; gap: 1rem; padding: 0.875rem 1rem; }
 .player + .player { border-top: 1px solid var(--line); }
 .player .photo-empty, .player-photo img { width: 72px; height: 72px; border-radius: var(--radius); }
 .player-photo { padding: 0; border: 0; border-radius: var(--radius); background: none; cursor: zoom-in; }
 .player > div { min-width: 0; }
-.player h2 { font-size: 1.0625rem; overflow-wrap: anywhere; }
+.team { padding: 1rem; }
+.team + .team { border-top: 1px solid var(--line); }
+.admin-section { margin-bottom: 2.5rem; }
+.admin-section h2, .list-title { margin-bottom: 0.75rem; }
+.player h3, .team h3 { font-size: 1.0625rem; overflow-wrap: anywhere; }
 .player-style, .player-jersey { display: grid; font-size: 0.9375rem; }
 .player-style span, .player-jersey span { color: var(--muted); }
 dialog { width: min(480px, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 1.5rem; border: 0; border-radius: 12px; color: var(--ink); background: var(--surface); }
 dialog::backdrop { background: rgb(10 25 16 / 55%); }
-dialog img { width: 100%; height: auto; max-height: 70dvh; object-fit: contain; }
+dialog img { width: 100%; height: auto; max-height: 45dvh; object-fit: contain; }
 
 @media (max-width: 680px) {
   main.container { padding-block: 1.5rem 3rem; }
@@ -113,6 +123,7 @@ dialog img { width: 100%; height: auto; max-height: 70dvh; object-fit: contain; 
   .player-main { grid-column: 2 / -1; }
   .player-style { grid-column: 2; }
   .player-jersey { grid-column: 3; text-align: right; }
+  .player-more { grid-column: 2 / -1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

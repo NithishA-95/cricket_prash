@@ -2,6 +2,7 @@
 const ADMIN_PASSWORD = 'CHANGE-ME';
 
 const HEADERS = ['Registered at', 'Full name', 'Mobile number', 'Playing role', 'Batting style', 'Bowling style', 'Jersey number', 'Jersey size', 'Photo'];
+const TEAM_HEADERS = ['Registered at', 'Team name', 'Captain', 'Mobile number', 'Players'];
 const ROLES = ['Batsman', 'Bowler', 'All-rounder', 'Wicket Keeper'];
 const BATTING = ['Right Hand', 'Left Hand'];
 const BOWLING = ['None', 'Right Arm Fast', 'Right Arm Medium', 'Right Arm Spin', 'Left Arm Fast', 'Left Arm Spin'];
@@ -19,6 +20,7 @@ function doPost(e) {
     if (p.action === 'login') return login(p);
     if (p.action === 'players') return isAdmin(p) ? listPlayers() : signInAgain();
     if (p.action === 'photos') return isAdmin(p) ? listPhotos(p) : signInAgain();
+    if (p.action === 'team') return registerTeam(p);
     return register(p);
   } catch (error) {
     console.error(error);
@@ -51,16 +53,33 @@ function signInAgain() {
 }
 
 // Reads by column heading, so extra columns in the sheet are fine.
-function readPlayers() {
-  const rows = playersSheet().getDataRange().getValues();
+function readRows(sheet, requiredHeading) {
+  const rows = sheet.getDataRange().getValues();
   const column = {};
   rows[0].forEach((heading, i) => { column[heading] = i; });
-  return rows.slice(1).filter((row) => row[column['Full name']] !== '').map((row) => {
-    const get = (heading) => (column[heading] === undefined ? '' : row[column[heading]]);
+  return rows.slice(1).filter((row) => row[column[requiredHeading]] !== '')
+    .map((row) => (heading) => (column[heading] === undefined ? '' : row[column[heading]]));
+}
+
+function isoDate(date) {
+  return date instanceof Date ? date.toISOString() : '';
+}
+
+function readTeams() {
+  return readRows(teamsSheet(), 'Team name').map((get) => ({
+    registeredAt: isoDate(get('Registered at')),
+    teamName: String(get('Team name')),
+    captainName: String(get('Captain')),
+    mobileNumber: String(get('Mobile number')),
+    players: String(get('Players')).split('\n').filter((name) => name)
+  }));
+}
+
+function readPlayers() {
+  return readRows(playersSheet(), 'Full name').map((get) => {
     const photo = /[-\w]{25,}/.exec(String(get('Photo')));
-    const date = get('Registered at');
     return {
-      registeredAt: date instanceof Date ? date.toISOString() : '',
+      registeredAt: isoDate(get('Registered at')),
       fullName: String(get('Full name')),
       mobileNumber: String(get('Mobile number')),
       playingRole: String(get('Playing role')),
@@ -74,7 +93,7 @@ function readPlayers() {
 }
 
 function listPlayers() {
-  return reply({ ok: true, players: readPlayers().reverse() });
+  return reply({ ok: true, players: readPlayers().reverse(), teams: readTeams().reverse() });
 }
 
 // Sends a few photos at a time, and only ones that are listed in the sheet.
@@ -121,13 +140,49 @@ function register(p) {
   }
 }
 
+function registerTeam(p) {
+  const lock = LockService.getScriptLock();
+  try {
+    const team = String(p.teamName || '').trim();
+    const captain = String(p.captainName || '').trim();
+    const mobile = String(p.mobileNumber || '');
+    const players = (Array.isArray(p.players) ? p.players : []).map((name) => String(name).trim()).filter((name) => name);
+
+    if (!team || team.length > 60) return reply({ ok: false, message: 'Please enter the team name.' });
+    if (!captain || captain.length > 80) return reply({ ok: false, message: 'Please enter the captain\'s name.' });
+    if (!/^[0-9]{10}$/.test(mobile)) return reply({ ok: false, message: 'Mobile number must be 10 digits.' });
+    if (players.length > 20 || players.some((name) => name.length > 80)) return reply({ ok: false, message: 'Please list up to 20 players, one name per line.' });
+
+    lock.waitLock(20000);
+    if (readTeams().some((other) => other.teamName.toLowerCase() === team.toLowerCase())) {
+      return reply({ ok: false, message: 'A team with this name is already registered.' });
+    }
+    // The leading ' keeps names and numbers as plain text.
+    teamsSheet().appendRow([new Date(), "'" + team, "'" + captain, "'" + mobile, players.length ? "'" + players.join('\n') : '']);
+    return reply({ ok: true });
+  } catch (error) {
+    console.error(error);
+    return reply({ ok: false, message: 'Registration could not be saved. Please try again.' });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function playersSheet() {
+  return openSheet('Players', HEADERS);
+}
+
+function teamsSheet() {
+  return openSheet('Teams', TEAM_HEADERS);
+}
+
+function openSheet(name, headers) {
   const book = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = book.getSheetByName('Players') || book.insertSheet('Players', 0);
+  const sheet = book.getSheetByName(name) || book.insertSheet(name);
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(HEADERS);
+    sheet.appendRow(headers);
     sheet.setFrozenRows(1);
-    sheet.getRange(1, 1, 1, HEADERS.length).setFontWeight('bold');
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
   }
   return sheet;
 }

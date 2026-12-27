@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import RegisterTabs from '../components/RegisterTabs';
 import { Camera, CircleCheck } from 'lucide-react';
 import PlayerFields from '../components/PlayerFields';
 import { addPlayer } from '../utils/storage';
@@ -73,6 +74,7 @@ const Register = () => {
   return (
     <div className="medium">
       <h1>Player registration</h1>
+      <RegisterTabs />
       <form onSubmit={handleSubmit} className="card stack">
         <div className="photo-picker">
           {form.photoBase64

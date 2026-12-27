@@ -26,9 +26,12 @@ const Home = () => {
         <h1>GPL Cricket League</h1>
         <p className="hero-date">13, 14 &amp; 15 January 2027</p>
         <p>Celebrate Sankranti with three days of cricket. Open to Gowrapuram cricketers only.</p>
-        <Link to="/register" className="btn btn-primary btn-large">
-          Register as a player <ArrowRight size={20} aria-hidden="true" />
-        </Link>
+        <div className="actions">
+          <Link to="/register" className="btn btn-large">
+            Register as a player <ArrowRight size={20} aria-hidden="true" />
+          </Link>
+          <Link to="/register/team" className="btn btn-large btn-outline">Register a team</Link>
+        </div>
         {count > 0 && (
           <p className="hero-count"><strong>{count}</strong> {count === 1 ? 'player' : 'players'} registered so far</p>
         )}

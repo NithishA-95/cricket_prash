@@ -2,7 +2,7 @@
 
 Player registration site, built with React and Vite and deployed on Vercel. Pushing to `main` deploys it.
 
-Registrations go to the organisers' Google Sheet through the Apps Script in `google-sheet/Code.gs`. Photos are saved in the Google Drive folder "GPL Player Photos".
+Player and team registrations go to the organisers' Google Sheet through the Apps Script in `google-sheet/Code.gs`. Photos are saved in the Google Drive folder "GPL Player Photos".
 
 Admins sign in at `/admin` to see the players. The password is `ADMIN_PASSWORD` at the top of the script in the Apps Script editor. Never put the real one in this repo, because the repo is public.
 
