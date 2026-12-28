@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { LogOut, User } from 'lucide-react';
-import { getPhotos, getRegistrations, isSignedIn, signIn, signOut } from '../utils/storage';
+import { LogOut, Trash2, User } from 'lucide-react';
+import { deletePlayer, deleteTeam, getPhotos, getRegistrations, isSignedIn, signIn, signOut } from '../utils/storage';
 
 const PHOTOS_PER_REQUEST = 8;
 
@@ -48,11 +48,20 @@ const Details = ({ rows }) => (
 
 const Phone = ({ number }) => <a href={`tel:${number}`}>{number}</a>;
 
-const TeamList = ({ teams }) => (
+const DeleteButton = ({ name, busy, onClick }) => (
+  <button type="button" className="btn btn-danger" aria-label={`Delete ${name}`} disabled={busy} onClick={onClick}>
+    <Trash2 size={16} aria-hidden="true" /> {busy ? 'Deleting…' : 'Delete'}
+  </button>
+);
+
+const TeamList = ({ teams, deleting, onDelete }) => (
   <ul className="player-list">
     {teams.map((team) => (
       <li key={team.teamName} className="team">
-        <h3>{team.teamName}</h3>
+        <div className="team-head">
+          <h3>{team.teamName}</h3>
+          {onDelete && <DeleteButton name={team.teamName} busy={deleting === team} onClick={() => onDelete(team)} />}
+        </div>
         <Details rows={[
           ['Captain', team.captainName],
           ['Mobile number', <Phone key="phone" number={team.mobileNumber} />],
@@ -97,15 +106,18 @@ const Registrations = ({ onSignOut }) => {
   const [photos, setPhotos] = useState({});
   const [error, setError] = useState('');
   const [open, setOpen] = useState(null);
+  const [canDelete, setCanDelete] = useState(false);
+  const [deleting, setDeleting] = useState(null);
 
   useEffect(() => {
     let active = true;
     const load = async () => {
       try {
-        const { players: list, teams: teamList } = await getRegistrations();
+        const { players: list, teams: teamList, canDelete: allowed } = await getRegistrations();
         if (!active) return;
         setPlayers(list);
         setTeams(teamList);
+        setCanDelete(allowed);
         const ids = list.map((p) => p.photoId).filter(Boolean);
         for (let i = 0; active && i < ids.length; i += PHOTOS_PER_REQUEST) {
           const batch = await getPhotos(ids.slice(i, i + PHOTOS_PER_REQUEST));
@@ -121,18 +133,35 @@ const Registrations = ({ onSignOut }) => {
     return () => { active = false; };
   }, [onSignOut]);
 
+  const handleDelete = async (record, name, remove, setList) => {
+    if (!window.confirm(`Delete ${name}? This removes them from the Google Sheet too.`)) return;
+    setDeleting(record);
+    setError('');
+    try {
+      await remove(record);
+      setList((prev) => prev.filter((item) => item !== record));
+    } catch (err) {
+      if (err.signedOut) onSignOut(err.message);
+      else setError(err.message);
+    } finally {
+      setDeleting(null);
+    }
+  };
+
+  const handleDeleteTeam = (team) => handleDelete(team, team.teamName, deleteTeam, setTeams);
+
   return (
     <>
       <div className="page-head">
         <h1>Registrations</h1>
         <button type="button" className="btn" onClick={() => onSignOut('')}><LogOut size={16} aria-hidden="true" /> Sign out</button>
       </div>
-      {error && <p className="alert" role="alert">{error}</p>}
+      {error && <p className="alert admin-alert" role="alert">{error}</p>}
       {!players && !error && <p className="muted" role="status">Loading registrations…</p>}
       {players && (
         <section className="admin-section">
           <h2>Teams <span className="muted">({teams.length})</span></h2>
-          {teams.length ? <TeamList teams={teams} /> : <p className="muted">No teams have registered yet.</p>}
+          {teams.length ? <TeamList teams={teams} deleting={deleting} onDelete={canDelete ? handleDeleteTeam : null} /> : <p className="muted">No teams have registered yet.</p>}
         </section>
       )}
       {players && <h2 className="list-title">Players <span className="muted">({players.length})</span></h2>}
@@ -160,7 +189,10 @@ const Registrations = ({ onSignOut }) => {
                 <strong>#{player.jerseyNumber}</strong>
                 <span>Size {player.jerseySize}</span>
               </div>
-              <button type="button" className="btn player-more" aria-label={`Full details of ${player.fullName}`} onClick={() => setOpen(player)}>Full details</button>
+              <div className="player-more actions">
+                <button type="button" className="btn" aria-label={`Full details of ${player.fullName}`} onClick={() => setOpen(player)}>Full details</button>
+                {canDelete && <DeleteButton name={player.fullName} busy={deleting === player} onClick={() => handleDelete(player, player.fullName, deletePlayer, setPlayers)} />}
+              </div>
             </li>
           ))}
         </ul>

@@ -102,6 +102,10 @@ textarea { width: 100%; padding: 0.625rem 0.75rem; border: 1px solid #8b9990; bo
 .player .photo-empty, .player-photo img { width: 72px; height: 72px; border-radius: var(--radius); }
 .player-photo { padding: 0; border: 0; border-radius: var(--radius); background: none; cursor: zoom-in; }
 .player > div { min-width: 0; }
+.btn-danger { color: var(--red); }
+.btn-danger:hover { background: var(--red-soft); }
+.admin-alert { position: sticky; top: 0.5rem; z-index: 1; margin-bottom: 1.5rem; }
+.team-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .team { padding: 1rem; }
 .team + .team { border-top: 1px solid var(--line); }
 .admin-section { margin-bottom: 2.5rem; }
@@ -124,6 +128,7 @@ dialog img { width: 100%; height: auto; max-height: 45dvh; object-fit: contain; 
   .player-style { grid-column: 2; }
   .player-jersey { grid-column: 3; text-align: right; }
   .player-more { grid-column: 2 / -1; }
+  .player-more .btn { flex: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

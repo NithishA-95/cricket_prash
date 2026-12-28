@@ -20,6 +20,8 @@ function doPost(e) {
     if (p.action === 'login') return login(p);
     if (p.action === 'players') return isAdmin(p) ? listPlayers() : signInAgain();
     if (p.action === 'photos') return isAdmin(p) ? listPhotos(p) : signInAgain();
+    if (p.action === 'deletePlayer') return isAdmin(p) ? deletePlayer(p) : signInAgain();
+    if (p.action === 'deleteTeam') return isAdmin(p) ? deleteTeam(p) : signInAgain();
     if (p.action === 'team') return registerTeam(p);
     return register(p);
   } catch (error) {
@@ -57,43 +59,87 @@ function readRows(sheet, requiredHeading) {
   const rows = sheet.getDataRange().getValues();
   const column = {};
   rows[0].forEach((heading, i) => { column[heading] = i; });
-  return rows.slice(1).filter((row) => row[column[requiredHeading]] !== '')
-    .map((row) => (heading) => (column[heading] === undefined ? '' : row[column[heading]]));
+  return rows.slice(1).map((row, i) => {
+    const get = (heading) => (column[heading] === undefined ? '' : row[column[heading]]);
+    get.rowNumber = i + 2;
+    return get;
+  }).filter((get) => get(requiredHeading) !== '');
 }
 
 function isoDate(date) {
   return date instanceof Date ? date.toISOString() : '';
 }
 
-function readTeams() {
-  return readRows(teamsSheet(), 'Team name').map((get) => ({
+function teamFrom(get) {
+  return {
     registeredAt: isoDate(get('Registered at')),
     teamName: String(get('Team name')),
     captainName: String(get('Captain')),
     mobileNumber: String(get('Mobile number')),
     players: String(get('Players')).split('\n').filter((name) => name)
-  }));
+  };
+}
+
+function playerFrom(get) {
+  const photo = /[-\w]{25,}/.exec(String(get('Photo')));
+  return {
+    registeredAt: isoDate(get('Registered at')),
+    fullName: String(get('Full name')),
+    mobileNumber: String(get('Mobile number')),
+    playingRole: String(get('Playing role')),
+    battingStyle: String(get('Batting style')),
+    bowlingStyle: String(get('Bowling style')),
+    jerseyNumber: String(get('Jersey number')),
+    jerseySize: String(get('Jersey size')),
+    photoId: photo ? photo[0] : ''
+  };
+}
+
+function readTeams() {
+  return readRows(teamsSheet(), 'Team name').map(teamFrom);
 }
 
 function readPlayers() {
-  return readRows(playersSheet(), 'Full name').map((get) => {
-    const photo = /[-\w]{25,}/.exec(String(get('Photo')));
-    return {
-      registeredAt: isoDate(get('Registered at')),
-      fullName: String(get('Full name')),
-      mobileNumber: String(get('Mobile number')),
-      playingRole: String(get('Playing role')),
-      battingStyle: String(get('Batting style')),
-      bowlingStyle: String(get('Bowling style')),
-      jerseyNumber: String(get('Jersey number')),
-      jerseySize: String(get('Jersey size')),
-      photoId: photo ? photo[0] : ''
-    };
-  });
+  return readRows(playersSheet(), 'Full name').map(playerFrom);
 }
 
 function listPlayers() {
-  return reply({ ok: true, players: readPlayers().reverse(), teams: readTeams().reverse() });
+  return reply({ ok: true, players: readPlayers().reverse(), teams: readTeams().reverse(), canDelete: true });
+}
+
+function deletePlayer(p) {
+  return deleteRow(playersSheet, 'Full name', playerFrom, ['registeredAt', 'fullName', 'mobileNumber', 'photoId'], p.record, (player) => {
+    // The photo goes to the Drive bin, where it can be restored for 30 days.
+    if (player.photoId) DriveApp.getFileById(player.photoId).setTrashed(true);
+  });
+}
+
+function deleteTeam(p) {
+  return deleteRow(teamsSheet, 'Team name', teamFrom, ['registeredAt', 'teamName', 'mobileNumber'], p.record, () => {});
+}
+
+// Finds the row again by its contents, because rows may have moved since the page loaded.
+function deleteRow(getSheet, requiredHeading, toRecord, fields, wanted, cleanUp) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+    const sheet = getSheet();
+    const match = readRows(sheet, requiredHeading).find((get) => {
+      const record = toRecord(get);
+      return wanted && fields.every((field) => record[field] === wanted[field]);
+    });
+    if (!match) return reply({ ok: false, message: 'This entry was changed or already deleted. Refresh the page and try again.' });
+    const record = toRecord(match);
+    sheet.deleteRow(match.rowNumber);
+    try {
+      cleanUp(record);
+    } catch (error) {
+      console.error(error); // for example, the photo was already deleted
+    }
+    return reply({ ok: true });
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // Sends a few photos at a time, and only ones that are listed in the sheet.

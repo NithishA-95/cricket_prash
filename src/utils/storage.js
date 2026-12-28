@@ -41,7 +41,9 @@ export const signIn = async (password) => {
   sessionStorage.setItem(TOKEN_KEY, data.token);
 };
 export const getRegistrations = async () => {
-  const { players, teams = [] } = await post({ action: 'players', token: token() });
-  return { players, teams };
+  const { players, teams = [], canDelete = false } = await post({ action: 'players', token: token() });
+  return { players, teams, canDelete };
 };
+export const deletePlayer = (record) => post({ action: 'deletePlayer', token: token(), record });
+export const deleteTeam = (record) => post({ action: 'deleteTeam', token: token(), record });
 export const getPhotos = async (ids) => (await post({ action: 'photos', token: token(), ids })).photos;
